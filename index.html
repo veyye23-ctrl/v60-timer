@@ -1,0 +1,485 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Timer seduh V60</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Seduh V60">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sofia+Sans+Extra+Condensed:wght@600;800&family=Sofia+Sans:wght@400;600;700&display=swap">
+<style>
+/* Layout: satu kolom HP. Setup = pilih resep + kurva tuang; Seduh = panel aba-aba besar yang ganti warna. */
+:root{
+  --bg:#eef1f1; --card:#ffffff; --ink:#15201f; --mute:#5a6866; --line:#d3dbda;
+  --pour:#1450d8; --pour-ink:#ffffff; --wait:#4a2c1d; --wait-ink:#fff6ee; --act:#f2b400; --act-ink:#1f1600; --coffee:#5a3018; --grounds:#7a4a28; --paper:#efe3cf;
+  --num:"Sofia Sans Extra Condensed","Arial Narrow",sans-serif;
+  --body:"Sofia Sans",system-ui,sans-serif;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --bg:#0f1514; --card:#18211f; --ink:#eaf1ef; --mute:#9aaaa7; --line:#2c3a37;
+    --pour:#4f84ff; --pour-ink:#06102b; --wait:#d9b08c; --wait-ink:#24130a; --act:#f2b400; --act-ink:#1f1600; --coffee:#a4663c; --grounds:#8a5a36; --paper:#4a443a;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0f1514; --card:#18211f; --ink:#eaf1ef; --mute:#9aaaa7; --line:#2c3a37;
+  --pour:#4f84ff; --pour-ink:#06102b; --wait:#d9b08c; --wait-ink:#24130a; --act:#f2b400; --act-ink:#1f1600; --coffee:#a4663c; --grounds:#8a5a36; --paper:#4a443a;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 var(--body);-webkit-tap-highlight-color:transparent}
+main{max-width:480px;margin:0 auto;padding:16px 16px 24px;display:flex;flex-direction:column;gap:14px}
+[hidden]{display:none!important}
+h1{font:800 40px/1 var(--num);margin:4px 0 0}
+h2{font:700 15px/1.2 var(--body);margin:0}
+p{margin:0}
+.mute{color:var(--mute);font-size:14px}
+button{font:600 16px var(--body);color:var(--ink);background:var(--card);border:1.5px solid var(--line);border-radius:10px;min-height:48px;padding:8px 14px;cursor:pointer}
+button:focus-visible{outline:3px solid var(--act);outline-offset:2px}
+.recipes,.group{display:flex;flex-direction:column;gap:8px}
+.recipe{text-align:left;display:flex;justify-content:space-between;gap:12px;align-items:center;padding:10px 14px}
+.recipe small{display:block;font-weight:400;color:var(--mute);font-size:13px}
+.recipe b{font:800 24px var(--num);white-space:nowrap}
+.recipe[aria-pressed="true"]{border-color:var(--pour);box-shadow:inset 0 0 0 1.5px var(--pour)}
+.card{background:var(--card);border:1.5px solid var(--line);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:12px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.stepper{display:flex;align-items:center;gap:6px}
+.stepper button{width:48px;padding:0;font-size:24px}
+.stepper output{font:800 30px var(--num);min-width:72px;text-align:center;font-variant-numeric:tabular-nums}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.seg button{font-size:14px;padding:6px}
+.seg button[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.facts{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}
+.facts b{display:block;font:800 28px/1.1 var(--num)}
+.facts span{font-size:12px;color:var(--mute)}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+td{padding:7px 0;border-top:1px solid var(--line);vertical-align:top;font-size:15px}
+td:first-child{width:96px;color:var(--mute);white-space:nowrap}
+td:last-child{text-align:right;font:800 20px var(--num);white-space:nowrap;padding-left:8px}
+.go{background:var(--pour);color:var(--pour-ink);border:0;font:800 30px var(--num);min-height:64px;position:sticky;bottom:12px}
+svg{display:block;width:100%;height:130px;overflow:visible}
+svg text{font:600 11px var(--body);fill:var(--mute)}
+.stage{border-radius:16px;padding:18px 16px;text-align:center;background:var(--card);border:1.5px solid var(--line);min-height:204px;display:flex;flex-direction:column;justify-content:center;gap:2px;padding-block:12px}
+.stage[data-kind="tuang"]{background:var(--pour);color:var(--pour-ink);border-color:var(--pour)}
+.stage[data-kind="tunggu"]{background:var(--wait);color:var(--wait-ink);border-color:var(--wait)}
+.stage[data-kind="swirl"]{background:var(--act);color:var(--act-ink);border-color:var(--act)}
+#word{font:800 32px/1 var(--num)}
+#big{font:800 92px/.95 var(--num);font-variant-numeric:tabular-nums}
+#big small{font-size:38px;margin-left:4px}
+#hint{font-size:16px;font-weight:600}
+#left{font:800 28px var(--num);font-variant-numeric:tabular-nums}
+.clock{font:800 56px/1 var(--num);font-variant-numeric:tabular-nums}
+.ctrl{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.wide{grid-column:1/-1}
+.scene{height:250px;background:var(--card);border:1.5px solid var(--line);border-radius:16px;padding:6px}
+header{display:flex;align-items:center;gap:12px}
+header svg{width:72px;height:88px;flex:none}
+.ln{fill:none;stroke:var(--ink);stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+.body{fill:var(--card);stroke:var(--ink);stroke-width:3;stroke-linejoin:round}
+#kettle{transform-origin:70px 55px;transition:transform .4s,opacity .4s;opacity:.35}
+#stream{stroke:var(--pour);stroke-width:5;stroke-linecap:round;stroke-dasharray:14 4;opacity:0;animation:flow .35s linear infinite}
+#drops circle{fill:var(--coffee);opacity:0}
+#bubbles circle{fill:none;stroke:var(--paper);stroke-width:1.5;opacity:0}
+#dome{fill:var(--grounds);transform-origin:160px 160px;transform:scaleY(0);transition:transform 2.5s ease-out}
+#steam path{fill:none;stroke:var(--mute);stroke-width:3;stroke-linecap:round;opacity:0}
+#scene[data-pour] #kettle{transform:rotate(14deg);opacity:1}
+#scene[data-pour] #stream{opacity:1}
+#scene[data-bloom] #dome{transform:scaleY(1)}
+#scene[data-bloom] #bubbles circle{animation:bubble 1.6s ease-in infinite}
+#scene[data-drip] #drops circle{animation:drop .9s cubic-bezier(.5,0,1,1) infinite}
+#scene[data-swirl] #dripper{animation:swirl .9s ease-in-out infinite;transform-origin:160px 190px}
+#scene[data-done] #steam path{animation:steam 2.4s ease-in-out infinite}
+#drops circle:nth-child(2),#bubbles circle:nth-child(2),#steam path:nth-child(2){animation-delay:.3s!important}
+#drops circle:nth-child(3),#bubbles circle:nth-child(3),#steam path:nth-child(3){animation-delay:.6s!important}
+#bubbles circle:nth-child(4){animation-delay:1s!important}
+#scene[data-paused] *{animation-play-state:paused!important}
+@keyframes flow{to{stroke-dashoffset:-18}}
+@keyframes drop{0%{transform:translateY(0);opacity:1}100%{transform:translateY(var(--fall,70px));opacity:1}}
+@keyframes bubble{0%{transform:translateY(6px);opacity:0}40%{opacity:1}100%{transform:translateY(-10px);opacity:0}}
+@keyframes swirl{0%,100%{transform:rotate(0)}25%{transform:rotate(-5deg)}75%{transform:rotate(5deg)}}
+@keyframes steam{0%{transform:translateY(6px);opacity:0}50%{opacity:.8}100%{transform:translateY(-12px);opacity:0}}
+@media (prefers-reduced-motion:reduce){#scene *{animation:none!important;transition:none!important}#scene[data-drip] #drops circle:first-child{opacity:1}}
+</style>
+</head>
+<body>
+<main id="setup">
+  <header>
+    <svg viewBox="90 100 150 190" aria-hidden="true">
+      <path class="body" d="M205 124c34-4 34 42-4 44"/>
+      <path class="body" d="M92 112h136l-52 73h-32z"/>
+      <rect class="body" x="112" y="185" width="96" height="9" rx="4"/>
+      <path class="body" d="M205 225c28 0 28 36 0 36"/>
+      <path class="body" d="M116 208h90l-8 70q-1 8-10 8h-54q-9 0-10-8z"/>
+      <path d="M122 246h78l-4 32q-1 4-6 4h-58q-5 0-6-4z" fill="var(--coffee)"/>
+    </svg>
+    <div>
+      <h1>Timer seduh V60</h1>
+      <p class="mute">Pilih resep, pencet mulai, ikuti angka di timbangan.</p>
+    </div>
+  </header>
+  <div class="recipes" id="recipes"></div>
+  <p class="mute" id="about"></p>
+  <section class="card">
+    <div class="row">
+      <h2>Kopi</h2>
+      <div class="stepper">
+        <button id="doseDown" aria-label="Kurangi kopi">−</button><output id="dose"></output><button id="doseUp" aria-label="Tambah kopi">+</button>
+      </div>
+    </div>
+    <div class="row">
+      <h2>Lama blooming</h2>
+      <div class="stepper">
+        <button id="bloomDown" aria-label="Kurangi blooming">−</button><output id="bloom"></output><button id="bloomUp" aria-label="Tambah blooming">+</button>
+      </div>
+    </div>
+    <div class="group" id="taste">
+      <h2>Rasa</h2>
+      <div class="seg" id="flavor"></div>
+      <h2>Kekentalan</h2>
+      <div class="seg" id="strength"></div>
+    </div>
+  </section>
+  <section class="card">
+    <div class="facts">
+      <div><b id="fWater"></b><span>total air</span></div>
+      <div><b id="fTemp"></b><span>suhu air</span></div>
+      <div><b id="fGrind"></b><span>gilingan</span></div>
+    </div>
+    <svg id="preview" role="img" aria-label="Grafik air di timbangan terhadap waktu"></svg>
+    <table><tbody id="steps"></tbody></table>
+    <p class="mute">Sebelum mulai: bilas filter, buang air bilasan, masukkan kopi, ratakan, lalu nol-kan (tare) timbangan.</p>
+  </section>
+  <p class="mute" id="last"></p>
+  <button class="go" id="start">Mulai seduh</button>
+</main>
+
+<main id="brew" hidden>
+  <div class="row">
+    <h2 id="title"></h2>
+    <button id="sound"></button>
+  </div>
+  <section class="stage" id="stage">
+    <div id="word"></div>
+    <div id="big"></div>
+    <div id="hint"></div>
+    <div id="left"></div>
+  </section>
+  <svg id="scene" class="scene" viewBox="0 0 320 300" role="img" aria-label="Ilustrasi ketel menuang air ke V60 dan kopi menetes ke cup">
+    <defs>
+      <clipPath id="coneClip"><path d="M98 116h124l-48 67h-28z"/></clipPath>
+      <clipPath id="cupClip"><path d="M119 211h84l-7 66q-1 6-8 6h-54q-7 0-8-6z"/></clipPath>
+    </defs>
+    <g id="kettle">
+      <path class="ln" d="M34 34c-28 2-28 46 2 48"/>
+      <path class="body" d="M36 30h60l10 62H26z"/>
+      <path class="ln" d="M102 76c26-2 18-44 52-40"/>
+      <path class="ln" d="M46 30q20-16 40 0"/>
+    </g>
+    <line id="stream" x1="157" y1="58" x2="159" y2="160"/>
+    <g id="dripper">
+      <path class="body" d="M205 124c34-4 34 42-4 44"/>
+      <path class="body" d="M92 112h136l-52 73h-32z"/>
+      <g clip-path="url(#coneClip)">
+        <rect x="90" y="112" width="140" height="75" fill="var(--paper)"/>
+        <rect x="90" y="160" width="140" height="27" fill="var(--grounds)"/>
+        <ellipse id="dome" cx="160" cy="160" rx="34" ry="15"/>
+        <rect id="slurry" x="90" y="187" width="140" height="0" fill="var(--coffee)" opacity=".72"/>
+        <g id="bubbles"><circle cx="146" cy="158" r="4"/><circle cx="166" cy="152" r="5"/><circle cx="178" cy="159" r="3"/><circle cx="156" cy="150" r="3"/></g>
+      </g>
+      <path class="ln" d="M92 112h136l-52 73h-32z"/>
+      <rect class="body" x="112" y="185" width="96" height="9" rx="4"/>
+    </g>
+    <path class="body" d="M205 225c28 0 28 36 0 36"/>
+    <path class="body" d="M116 208h90l-8 70q-1 8-10 8h-54q-9 0-10-8z"/>
+    <g clip-path="url(#cupClip)"><rect id="brewed" x="110" y="283" width="105" height="0" fill="var(--coffee)"/></g>
+    <g id="drops"><circle cx="160" cy="199" r="3.5"/><circle cx="160" cy="199" r="3"/><circle cx="160" cy="199" r="2.5"/></g>
+    <g id="steam"><path d="M140 204q-8-8 0-16"/><path d="M160 204q8-8 0-16"/><path d="M180 204q-8-8 0-16"/></g>
+    <text id="cupLabel" x="232" y="281"></text>
+  </svg>
+  <div class="row">
+    <div class="clock" id="clock">0:00</div>
+    <p class="mute" id="next" style="text-align:right"></p>
+  </div>
+  <div class="ctrl">
+    <button id="pause">Jeda</button>
+    <button id="stop">Batal</button>
+    <button class="wide" id="drained" hidden>Airnya sudah habis turun</button>
+  </div>
+  <svg id="live" role="img" aria-label="Posisi seduhan di grafik"></svg>
+  <p class="mute" id="wake" hidden>Layar tidak bisa ditahan menyala dari sini. Panjangkan dulu auto-lock HP.</p>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+const fmt = s => Math.floor(s/60) + ':' + String(Math.floor(s%60)).padStart(2,'0');
+
+// Langkah: [detik mulai, jenis, gram di timbangan, catatan]
+const RECIPES = {
+  kasuya: {name:'Metode 4:6', by:'Tetsu Kasuya, juara World Brewers Cup 2016', dose:20, ratio:15, bloom:45, temp:'92°C', grind:'Kasar',
+    about:'40% air pertama mengatur manis dan asam. 60% sisanya mengatur kental atau ringan.',
+    steps(w, o){
+      const first = w*0.4 * ({manis:5/12, seimbang:0.5, asam:7/12})[o.flavor];
+      const out = [[0,'tuang',first,'Blooming'],[10,'tunggu',first],[45,'tuang',w*0.4],[55,'tunggu',w*0.4]];
+      const n = o.strength, times = [90,130,160];
+      for(let i=0;i<n;i++){
+        const g = w*0.4 + w*0.6*(i+1)/n;
+        out.push([times[i],'tuang',g],[times[i]+(n===1?30:n===2?18:12),'tunggu',g]);
+      }
+      return {list:out, end:210};
+    }},
+  cup: {name:'1 cangkir', by:'James Hoffmann, juara World Barista Championship 2007', dose:15, ratio:250/15, bloom:45, temp:'Mendidih', grind:'Medium halus',
+    about:'Lima tuangan kecil dengan jeda. Hasilnya konsisten dan gampang diikuti. Untuk sangrai gelap, turunkan suhu airnya.',
+    steps(w){
+      const g = k => w*k/5;
+      return {end:180, list:[[0,'tuang',g(1),'Blooming'],[10,'swirl',g(1),'Goyang pelan sampai bubuk basah rata'],[15,'tunggu',g(1)],
+        [45,'tuang',g(2)],[60,'tunggu',g(2)],[70,'tuang',g(3)],[80,'tunggu',g(3)],[90,'tuang',g(4)],[100,'tunggu',g(4)],
+        [110,'tuang',g(5)],[120,'swirl',g(5),'Goyang pelan supaya bed rata'],[125,'tunggu',g(5)]]};
+    }},
+  ultimate: {name:'Ultimate V60', by:'James Hoffmann, porsi 2 cangkir', dose:30, ratio:500/30, bloom:45, temp:'Mendidih', grind:'Medium halus',
+    about:'Dua tuangan panjang: 60% air dulu, lalu sisanya lebih pelan. Untuk sangrai gelap, turunkan suhu airnya.',
+    steps(w, o){
+      const b = o.dose*2;
+      return {end:210, list:[[0,'tuang',b,'Blooming'],[10,'swirl',b,'Goyang sampai tidak ada bubuk kering'],[18,'tunggu',b],
+        [45,'tuang',w*0.6],[75,'tuang',w,'Tuang lebih pelan'],[105,'swirl',w,'Aduk sekali searah jarum jam, sekali berlawanan'],
+        [115,'tunggu',w,'Biarkan turun sedikit'],[125,'swirl',w,'Goyang pelan supaya bed rata'],[130,'tunggu',w]]};
+    }},
+  wang: {name:'Chad Wang', by:'Juara World Brewers Cup 2017', dose:15, ratio:250/15, bloom:30, temp:'92°C', grind:'Medium',
+    about:'Blooming, lalu satu tuangan panjang di tengah. Cocok untuk kopi sangrai terang.',
+    steps(w, o){
+      const b = o.dose*2;
+      return {end:120, list:[[0,'tuang',b,'Blooming, tuang melingkar'],[8,'tunggu',b],[30,'tuang',w,'Tuang di tengah, stabil'],[72,'tunggu',w]]};
+    }}
+};
+
+let cfg = {id:'kasuya', dose:{}, bloom:{}, flavor:'seimbang', strength:3, sound:true};
+try{ Object.assign(cfg, JSON.parse(localStorage.getItem('v60cfg')) || {}); }catch(e){}
+const save = () => { try{ localStorage.setItem('v60cfg', JSON.stringify(cfg)); }catch(e){} };
+
+function plan(){
+  const r = RECIPES[cfg.id];
+  const dose = cfg.dose[cfg.id] ?? r.dose, bloom = cfg.bloom[cfg.id] ?? r.bloom;
+  const water = Math.round(dose*r.ratio), p = r.steps(water, {dose, flavor:cfg.flavor, strength:cfg.strength});
+  const shift = bloom - r.bloom;
+  const segs = p.list.map(([t,kind,g,note]) => ({t: t >= r.bloom ? t+shift : t, kind, g:Math.round(g), note}));
+  const end = p.end + shift;
+  segs.forEach((s,i) => { s.until = segs[i+1] ? segs[i+1].t : end; s.from = i ? segs[i-1].g : 0; });
+  return {r, dose, bloom, water, segs, end};
+}
+
+function chart(svg, p, now){
+  const W = svg.clientWidth || 340, H = 130, top = 16, base = H-18;
+  const x = t => t/p.end*(W-28)+2, y = g => base - g/p.water*(base-top);
+  let d = `M${x(0)} ${y(0)}`, labels = '', lastX = -99, lastG = -99;
+  p.segs.forEach(s => {
+    d += s.kind === 'tuang' ? ` L${x(s.until)} ${y(s.g)}` : ` L${x(s.until)} ${y(s.g)}`;
+    if(s.kind === 'tuang'){
+      if(x(s.t) - lastX > 32){ labels += `<text x="${x(s.t)}" y="${H-3}">${fmt(s.t)}</text>`; lastX = x(s.t); }
+      if(x(s.until) - lastG > 30){ labels += `<text x="${x(s.until)}" y="${y(s.g)-5}">${s.g}g</text>`; lastG = x(s.until); }
+    }
+  });
+  let head = '';
+  if(now != null){
+    const t = Math.min(now, p.end);
+    head = `<line x1="${x(t)}" x2="${x(t)}" y1="${top-8}" y2="${base}" stroke="var(--ink)" stroke-width="2"/>`;
+  }
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  svg.innerHTML = `<line x1="0" x2="${W}" y1="${base}" y2="${base}" stroke="var(--line)"/><path d="${d}" fill="none" stroke="var(--pour)" stroke-width="3" stroke-linejoin="round"/>${labels}${head}`;
+}
+
+const stepText = s => s.kind === 'swirl' ? s.note : s.kind === 'tuang' ? (s.note || 'Tuang') : (s.note || 'Stop, tunggu');
+
+function drawSetup(){
+  const p = plan();
+  $('recipes').innerHTML = Object.entries(RECIPES).map(([id,r]) =>
+    `<button class="recipe" data-id="${id}" aria-pressed="${id===cfg.id}"><span>${r.name}<small>${r.by}</small></span><b>${r.dose} g</b></button>`).join('');
+  $('about').textContent = p.r.about;
+  $('dose').textContent = p.dose + ' g';
+  $('bloom').textContent = p.bloom + ' dtk';
+  $('taste').hidden = cfg.id !== 'kasuya';
+  const seg = (el, key, opts) => $(el).innerHTML = opts.map(([v,l]) => `<button data-key="${key}" data-v="${v}" aria-pressed="${cfg[key]===v}">${l}</button>`).join('');
+  seg('flavor','flavor',[['manis','Lebih manis'],['seimbang','Seimbang'],['asam','Lebih asam']]);
+  seg('strength','strength',[[1,'Ringan'],[2,'Sedang'],[3,'Kental']]);
+  $('fWater').textContent = p.water + ' g';
+  $('fTemp').textContent = p.r.temp;
+  $('fGrind').textContent = p.r.grind;
+  $('steps').innerHTML = p.segs.filter(s => s.kind !== 'tunggu').map(s =>
+    `<tr><td>${fmt(s.t)}–${fmt(s.until)}</td><td>${stepText(s)}</td><td>${s.kind==='tuang' ? s.g+' g' : ''}</td></tr>`).join('')
+    + `<tr><td>${fmt(p.end)}</td><td>Target air habis turun</td><td></td></tr>`;
+  chart($('preview'), p);
+  let log; try{ log = JSON.parse(localStorage.getItem('v60log'))?.[cfg.id]; }catch(e){}
+  $('last').textContent = log ? `Seduhan terakhir resep ini: air habis di ${fmt(log)} (target ${fmt(p.end)}).` : '';
+}
+
+$('setup').addEventListener('click', e => {
+  const b = e.target.closest('button'); if(!b) return;
+  const p = plan();
+  if(b.dataset.id) cfg.id = b.dataset.id;
+  else if(b.dataset.key) cfg[b.dataset.key] = b.dataset.key === 'strength' ? +b.dataset.v : b.dataset.v;
+  else if(b.id === 'doseDown') cfg.dose[cfg.id] = Math.max(10, p.dose-1);
+  else if(b.id === 'doseUp') cfg.dose[cfg.id] = Math.min(40, p.dose+1);
+  else if(b.id === 'bloomDown') cfg.bloom[cfg.id] = Math.max(30, p.bloom-5);
+  else if(b.id === 'bloomUp') cfg.bloom[cfg.id] = Math.min(60, p.bloom+5);
+  else if(b.id === 'start') return begin();
+  else return;
+  save(); drawSetup();
+});
+
+// Suara
+let ac;
+function beep(freq, dur=0.15){
+  if(!cfg.sound || !ac) return;
+  const o = ac.createOscillator(), g = ac.createGain();
+  o.frequency.value = freq; o.connect(g); g.connect(ac.destination);
+  g.gain.setValueAtTime(0.3, ac.currentTime);
+  g.gain.exponentialRampToValueAtTime(0.001, ac.currentTime+dur);
+  o.start(); o.stop(ac.currentTime+dur);
+}
+function say(text){
+  if(!cfg.sound || !window.speechSynthesis) return;
+  try{ speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.lang = 'id-ID'; speechSynthesis.speak(u); }catch(e){}
+}
+const soundLabel = () => $('sound').textContent = cfg.sound ? 'Suara: nyala' : 'Suara: mati';
+
+let lock;
+async function keepAwake(){
+  try{ lock = await navigator.wakeLock.request('screen'); $('wake').hidden = true; }
+  catch(e){ $('wake').hidden = false; }
+}
+document.addEventListener('visibilitychange', () => { if(run && document.visibilityState === 'visible') keepAwake(); });
+
+// Seduh
+let run = null, timer = null;
+const elapsed = () => ((run.pausedAt ?? Date.now()) - run.startAt)/1000;
+
+function begin(){
+  try{ ac = ac || new (window.AudioContext || window.webkitAudioContext)(); ac.resume(); }catch(e){}
+  run = {p:plan(), startAt: Date.now()+3000, pausedAt:null, idx:-1, tick:null, done:false};
+  open();
+  keepAwake();
+}
+function open(){
+  $('setup').hidden = true; $('brew').hidden = false;
+  $('title').textContent = `${run.p.r.name}, ${run.p.dose} g : ${run.p.water} g`;
+  $('pause').textContent = run.pausedAt ? 'Lanjut' : 'Jeda';
+  $('pause').hidden = false; $('stop').textContent = 'Batal'; $('drained').hidden = true;
+  soundLabel(); window.scrollTo(0,0);
+  clearInterval(timer); timer = setInterval(frame, 100); frame();
+}
+// Perkiraan visual: bubuk menyerap 2x beratnya, sisanya turun pelan ke cup.
+function flow(p, t){
+  const lastPour = Math.max(...p.segs.filter(s => s.kind === 'tuang').map(s => s.until));
+  let held = 0, cup = 0, soaked = 0, prev = 0, i = 0;
+  for(let u = 0; u <= t; u += 0.25){
+    while(i < p.segs.length-1 && u >= p.segs[i+1].t) i++;
+    const s = p.segs[i];
+    const q = s.kind === 'tuang' ? s.from + (s.g - s.from)*Math.min(1,(u - s.t)/(s.until - s.t)) : s.g;
+    const add = q - prev, soak = Math.min(add, p.dose*2 - soaked);
+    prev = q; soaked += soak; held += add - soak;
+    const out = held * 0.25 / (u < lastPour ? 18 : Math.max(4,(p.end - lastPour)/4));
+    held -= out; cup += out;
+  }
+  return {held, cup};
+}
+function scene(kind){
+  const p = run.p, t = run.done ? p.end : Math.max(0, elapsed()), el = $('scene');
+  let {held, cup} = flow(p, Math.min(t, p.end));
+  if(run.done){ cup += held; held = 0; }
+  const surface = held > 1 ? 160 - 44*Math.min(1, held/(p.water*0.4)) : 187;
+  $('slurry').setAttribute('y', surface); $('slurry').setAttribute('height', 187 - surface);
+  const h = 66*Math.min(1, cup/(p.water - p.dose*2));
+  $('brewed').setAttribute('y', 283 - h); $('brewed').setAttribute('height', h);
+  $('stream').setAttribute('y2', Math.min(surface, 160));
+  el.style.setProperty('--fall', Math.max(8, 283 - h - 199) + 'px');
+  const flag = (name, on) => el.toggleAttribute('data-'+name, !!on);
+  flag('pour', kind === 'tuang');
+  flag('bloom', !run.done && elapsed() >= 0 && t < p.bloom);
+  flag('drip', !run.done && held > 1.5);
+  flag('swirl', kind === 'swirl');
+  flag('done', run.done || t >= p.end);
+  flag('paused', run.pausedAt);
+  $('cupLabel').textContent = cup > 1 ? '±' + Math.round(cup/10)*10 + ' ml' : '';
+}
+function show(kind, word, big, hint, left){
+  scene(kind);
+  $('stage').dataset.kind = kind;
+  $('word').textContent = word; $('big').innerHTML = big; $('hint').textContent = hint; $('left').textContent = left;
+}
+function frame(){
+  if(!run || run.done) return;
+  const t = elapsed(), p = run.p;
+  chart($('live'), p, Math.max(0,t));
+  if(t < 0){
+    const n = Math.ceil(-t);
+    if(run.tick !== 'pre'+n){ run.tick = 'pre'+n; beep(660); }
+    show('', 'Siap-siap', n, `Pertama: tuang sampai ${p.segs[0].g} g`, '');
+    $('clock').textContent = '0:00'; $('next').textContent = '';
+    return;
+  }
+  $('clock').textContent = fmt(t);
+  if(t >= p.end){
+    show('', 'Selesai menuang', `${p.water}<small>g</small>`, 'Angkat dripper kalau airnya sudah habis', '');
+    $('next').textContent = `Target ${fmt(p.end)}`;
+    $('drained').hidden = false;
+    if(run.idx !== 'end'){ run.idx = 'end'; beep(988,0.5); say('Selesai'); }
+    return;
+  }
+  let i = 0; while(i < p.segs.length-1 && t >= p.segs[i+1].t) i++;
+  const s = p.segs[i], left = Math.ceil(s.until - t), nx = p.segs.slice(i+1).find(k => k.kind === 'tuang');
+  if(run.idx !== i){
+    run.idx = i;
+    if(s.kind === 'tuang'){ beep(988,0.35); say(`Tuang sampai ${s.g}`); }
+    else if(s.kind === 'swirl'){ beep(784,0.25); say(s.note); }
+    else { beep(440,0.45); say('Stop'); }
+  }
+  // hitung mundur 3 detik sebelum aba-aba berikutnya
+  if(left <= 3 && s.until - s.t > 4 && run.tick !== i+':'+left){ run.tick = i+':'+left; beep(660,0.08); }
+  if(s.kind === 'tuang') show('tuang', s.note === 'Blooming' ? 'Tuang (blooming)' : 'Tuang', `${s.g}<small>g</small>`, `${s.note && s.note !== 'Blooming' ? s.note + '. ' : ''}+${s.g - s.from} g, stop di ${s.g}`, `${left} dtk`);
+  else if(s.kind === 'swirl') show('swirl', 'Stop tuang', `${left}<small>dtk</small>`, s.note, '');
+  else show('tunggu', i <= 2 && t < p.bloom ? 'Stop, blooming' : 'Stop, tunggu', `${left}<small>dtk</small>`, `Timbangan di ${s.g} g`, '');
+  $('next').innerHTML = nx ? `Berikutnya ${fmt(nx.t)}<br>tuang sampai ${nx.g} g` : `Tidak ada tuangan lagi<br>target habis ${fmt(p.end)}`;
+}
+function close(){
+  clearInterval(timer); run = null;
+  try{ lock?.release(); speechSynthesis.cancel(); }catch(e){}
+  $('brew').hidden = true; $('setup').hidden = false; drawSetup();
+}
+$('pause').onclick = () => {
+  if(run.pausedAt){ run.startAt += Date.now() - run.pausedAt; run.pausedAt = null; }
+  else run.pausedAt = Date.now();
+  $('pause').textContent = run.pausedAt ? 'Lanjut' : 'Jeda';
+};
+let armed;
+$('stop').onclick = () => {
+  if(run && !run.done && $('stop').textContent === 'Batal'){
+    $('stop').textContent = 'Yakin batal?';
+    clearTimeout(armed); armed = setTimeout(() => { if(run && !run.done) $('stop').textContent = 'Batal'; }, 3000);
+  } else close();
+};
+$('sound').onclick = () => { cfg.sound = !cfg.sound; save(); soundLabel(); };
+$('drained').onclick = () => {
+  const t = Math.round(elapsed()), end = run.p.end;
+  run.done = true; clearInterval(timer);
+  try{ const log = JSON.parse(localStorage.getItem('v60log')) || {}; log[cfg.id] = t; localStorage.setItem('v60log', JSON.stringify(log)); }catch(e){}
+  const tip = t > end+20 ? 'Kelamaan. Kalau rasanya pahit, giling lebih kasar.' : t < end-20 ? 'Kecepatan. Kalau rasanya asam atau tipis, giling lebih halus.' : 'Waktunya pas. Atur gilingan sesuai rasa.';
+  show('', 'Total waktu', fmt(t), tip, `Target ${fmt(end)}`);
+  $('pause').hidden = true; $('drained').hidden = true; $('stop').textContent = 'Kembali';
+};
+
+// bertahan kalau halaman diperbarui saat sedang menyeduh
+window.claude?.hot?.snapshot(() => ({run: run && !run.done ? run : null}));
+function boot(d){
+  drawSetup();
+  if(d?.run){ run = d.run; run.idx = -1; open(); }
+}
+window.claude?.hot?.ready ? window.claude.hot.ready(boot) : boot(window.claude?.hot?.data ?? {});
+addEventListener('resize', () => { if(!run) chart($('preview'), plan()); });
+</script>
+<script>if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');</script>
+</body>
+</html>
