@@ -55,13 +55,14 @@ button:focus-visible{outline:3px solid var(--act);outline-offset:2px}
 .seg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
 .seg button{font-size:14px;padding:6px}
 .seg button[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
-.facts{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}
-.facts b{display:block;font:800 28px/1.1 var(--num)}
+.facts{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:8px;text-align:center}
+.facts b{display:block;font:800 24px/1.15 var(--num)}
 .facts span{font-size:12px;color:var(--mute)}
 table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
 td{padding:7px 0;border-top:1px solid var(--line);vertical-align:top;font-size:15px}
 td:first-child{width:96px;color:var(--mute);white-space:nowrap}
 td:last-child{text-align:right;font:800 20px var(--num);white-space:nowrap;padding-left:8px}
+#sound{white-space:nowrap}
 .go{background:var(--pour);color:var(--pour-ink);border:0;font:800 30px var(--num);min-height:64px;position:sticky;bottom:12px}
 svg{display:block;width:100%;height:130px;overflow:visible}
 svg text{font:600 11px var(--body);fill:var(--mute)}
@@ -134,13 +135,14 @@ header svg{width:72px;height:88px;flex:none}
   </section>
   <section class="card">
     <div class="facts">
-      <div><b id="fWater"></b><span>total air</span></div>
+      <div><b id="fWater"></b><span id="lWater"></span></div>
+      <div id="iceFact"><b id="fIce"></b><span>es di server</span></div>
       <div><b id="fTemp"></b><span>suhu air</span></div>
       <div><b id="fGrind"></b><span>gilingan</span></div>
     </div>
     <svg id="preview" role="img" aria-label="Grafik air di timbangan terhadap waktu"></svg>
     <table><tbody id="steps"></tbody></table>
-    <p class="mute">Sebelum mulai: bilas filter, buang air bilasan, masukkan kopi, ratakan, lalu nol-kan (tare) timbangan.</p>
+    <p class="mute" id="prep"></p>
   </section>
   <p class="mute" id="last"></p>
   <button class="go" id="start">Mulai seduh</button>
@@ -228,6 +230,26 @@ const RECIPES = {
         [45,'tuang',w*0.6],[75,'tuang',w,'Tuang lebih pelan'],[105,'swirl',w,'Aduk sekali searah jarum jam, sekali berlawanan'],
         [115,'tunggu',w,'Biarkan turun sedikit'],[125,'swirl',w,'Goyang pelan supaya bed rata'],[130,'tunggu',w]]};
     }},
+  es46: {name:'Es 4:6', by:'Adaptasi metode 4:6 Tetsu Kasuya', dose:20, ratio:7.5, ice:4, bloom:40, pat:'lingkaran', temp:'93°C', grind:'Medium',
+    about:'Lima tuangan kecil yang sama besar, langsung menetes ke es. Jedanya teratur, jadi gampang diikuti.',
+    steps(w){
+      const list = [[0,'tuang',w/5,'Blooming'],[8,'tunggu',w/5]];
+      [40,70,100,130].forEach((t,i) => list.push([t,'tuang',w*(i+2)/5],[t+8,'tunggu',w*(i+2)/5]));
+      return {list, end:180};
+    }},
+  esHoffmann: {name:'Es Hoffmann', by:'James Hoffmann, iced filter, 2 gelas', dose:32.5, ratio:300/32.5, ice:200/32.5, bloom:45, pat:'spiral', temp:'95°C', grind:'Medium halus',
+    about:'Blooming, lalu satu tuangan panjang. Sekitar 40% air diganti es. Porsinya paling besar.',
+    steps(w, o){
+      const b = o.dose*2;
+      return {end:180, list:[[0,'tuang',b,'Blooming'],[10,'swirl',b,'Goyang sampai bubuk basah rata'],[15,'tunggu',b],
+        [45,'tuang',w,'Tuang pelan dan stabil'],[105,'swirl',w,'Goyang pelan supaya bed rata'],[110,'tunggu',w]]};
+    }},
+  esSimpel: {name:'Es simpel', by:'Resep rumahan Best Coffee at Home, 1 gelas', dose:20, ratio:9, ice:6, bloom:45, pat:'lingkaran', temp:'92°C', grind:'Medium halus',
+    about:'Cuma dua tuangan: blooming, lalu sisanya melingkar pelan. Esnya lebih banyak, paling dingin.',
+    steps(w, o){
+      const b = o.dose*2;
+      return {end:150, list:[[0,'tuang',b,'Blooming'],[10,'tunggu',b],[45,'tuang',w,'Tuang melingkar pelan'],[90,'tunggu',w]]};
+    }},
   wang: {name:'Chad Wang', by:'Juara World Brewers Cup 2017', dose:15, ratio:250/15, bloom:30, pat:'tengah', temp:'92°C', grind:'Medium',
     about:'Blooming, lalu satu tuangan panjang di tengah. Cocok untuk kopi sangrai terang.',
     steps(w, o){
@@ -264,7 +286,7 @@ function plan(){
   const segs = p.list.map(([t,kind,g,note]) => ({t: t >= r.bloom ? t+shift : t, kind, g:Math.round(g), note}));
   const end = p.end + shift;
   segs.forEach((s,i) => { s.pat = i === 0 ? 'spiral' : cfg.pattern === 'resep' ? r.pat : cfg.pattern; s.until = segs[i+1] ? segs[i+1].t : end; s.from = i ? segs[i-1].g : 0; });
-  return {r, dose, bloom, water, segs, end};
+  return {r, dose, bloom, water, ice: r.ice ? Math.round(dose*r.ice) : 0, segs, end};
 }
 
 function chart(svg, p, now){
@@ -291,8 +313,10 @@ const stepText = s => s.kind === 'swirl' ? s.note : s.kind === 'tuang' ? (s.note
 
 function drawSetup(){
   const p = plan();
-  $('recipes').innerHTML = Object.entries(RECIPES).map(([id,r]) =>
-    `<button class="recipe" data-id="${id}" aria-pressed="${id===cfg.id}"><span>${r.name}<small>${r.by}</small></span><b>${r.dose} g</b></button>`).join('');
+  const card = ([id,r]) => `<button class="recipe" data-id="${id}" aria-pressed="${id===cfg.id}"><span>${r.name}<small>${r.by}</small></span><b>${r.dose} g</b></button>`;
+  const all = Object.entries(RECIPES);
+  $('recipes').innerHTML = '<h2>Panas</h2>' + all.filter(([,r]) => !r.ice).map(card).join('')
+    + '<h2>Es kopi (Japanese iced)</h2>' + all.filter(([,r]) => r.ice).map(card).join('');
   $('about').textContent = p.r.about;
   $('dose').textContent = p.dose + ' g';
   $('bloom').textContent = p.bloom + ' dtk';
@@ -306,6 +330,10 @@ function drawSetup(){
   }).join('');
   $('patAbout').textContent = PATS[cfg.pattern === 'resep' ? p.r.pat : cfg.pattern].about + ' Pengaruh pola ke rasa biasanya lebih kecil daripada gilingan.';
   $('fWater').textContent = p.water + ' g';
+  $('lWater').textContent = p.ice ? 'air panas' : 'total air';
+  $('iceFact').hidden = !p.ice;
+  $('fIce').textContent = p.ice + ' g';
+  $('prep').textContent = 'Sebelum mulai: bilas filter, buang air bilasan, ' + (p.ice ? `isi server dengan ${p.ice} g es, ` : '') + 'masukkan kopi, ratakan, lalu nol-kan (tare) timbangan.';
   $('fTemp').textContent = p.r.temp;
   $('fGrind').textContent = p.r.grind;
   $('steps').innerHTML = p.segs.filter(s => s.kind !== 'tunggu').map(s =>
@@ -365,7 +393,7 @@ function begin(){
 }
 function open(){
   $('setup').hidden = true; $('brew').hidden = false;
-  $('title').textContent = `${run.p.r.name}, ${run.p.dose} g : ${run.p.water} g`;
+  $('title').textContent = `${run.p.r.name}, ${run.p.dose} g : ${run.p.water} g` + (run.p.ice ? `, es ${run.p.ice} g` : '');
   $('pause').textContent = run.pausedAt ? 'Lanjut' : 'Jeda';
   $('pause').hidden = false; $('stop').textContent = 'Batal'; $('drained').hidden = true;
   soundLabel(); window.scrollTo(0,0);
@@ -425,13 +453,13 @@ function frame(){
   if(t < 0){
     const n = Math.ceil(-t);
     if(run.tick !== 'pre'+n){ run.tick = 'pre'+n; beep(660); }
-    show('', 'Siap-siap', n, `Pertama: tuang sampai ${p.segs[0].g} g`, '');
+    show('', 'Siap-siap', n, p.ice ? `Es ${p.ice} g sudah di server? Tare, lalu tuang sampai ${p.segs[0].g} g` : `Pertama: tuang sampai ${p.segs[0].g} g`, '');
     $('clock').textContent = '0:00'; $('next').textContent = '';
     return;
   }
   $('clock').textContent = fmt(t);
   if(t >= p.end){
-    show('', 'Selesai menuang', `${p.water}<small>g</small>`, 'Angkat dripper kalau airnya sudah habis', '');
+    show('', 'Selesai menuang', `${p.water}<small>g</small>`, p.ice ? 'Kalau sudah habis, angkat dripper lalu aduk sampai dingin' : 'Angkat dripper kalau airnya sudah habis', '');
     $('next').textContent = `Target ${fmt(p.end)}`;
     $('drained').hidden = false;
     if(run.idx !== 'end'){ run.idx = 'end'; beep(988,0.5); say('Selesai'); }
@@ -475,7 +503,7 @@ $('drained').onclick = () => {
   run.done = true; clearInterval(timer);
   try{ const log = JSON.parse(localStorage.getItem('v60log')) || {}; log[cfg.id] = t; localStorage.setItem('v60log', JSON.stringify(log)); }catch(e){}
   const tip = t > end+20 ? 'Kelamaan. Kalau rasanya pahit, giling lebih kasar.' : t < end-20 ? 'Kecepatan. Kalau rasanya asam atau tipis, giling lebih halus.' : 'Waktunya pas. Atur gilingan sesuai rasa.';
-  show('', 'Total waktu', fmt(t), tip, `Target ${fmt(end)}`);
+  show('', 'Total waktu', fmt(t), (run.p.ice ? 'Aduk server sampai dingin. ' : '') + tip, `Target ${fmt(end)}`);
   $('pause').hidden = true; $('drained').hidden = true; $('stop').textContent = 'Kembali';
 };
 
